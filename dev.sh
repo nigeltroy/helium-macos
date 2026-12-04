@@ -126,7 +126,7 @@ ___helium_run() {
         profile="$profile.wt/${_root_dir#*.wt/}"
     fi
 
-    "$_out_dir/Helium.app/Contents/MacOS/Helium" \
+    "$_out_dir/Helium-3.app/Contents/MacOS/Helium-3" \
     --user-data-dir="$profile" \
     --enable-ui-devtools \
     --use-mock-keychain \
