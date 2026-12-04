@@ -1067,7 +1067,7 @@
    RecordMousePressedInTab();
 --- /dev/null
 +++ b/chrome/browser/ui/views/tabs/common/temporary_tab_clear_divider.cc
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,142 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1082,7 +1082,9 @@
 +#include "ui/base/metadata/metadata_impl_macros.h"
 +#include "ui/color/color_provider.h"
 +#include "ui/gfx/canvas.h"
++#include "ui/gfx/geometry/insets.h"
 +#include "ui/gfx/geometry/point.h"
++#include "ui/gfx/text_utils.h"
 +#include "ui/views/controls/button/label_button.h"
 +#include "ui/views/controls/label.h"
 +
@@ -1091,6 +1093,8 @@
 +constexpr int kIdleHeight = 10;
 +constexpr int kActiveHeight = 22;
 +constexpr int kLineInset = 8;
++// Empty pad between stroke end and the first Clear glyph. Keep this in the
++// 6–8 CSS-px band; 8 device-independent px reads clearly on Retina.
 +constexpr int kLabelGap = 8;
 +
 +}  // namespace
@@ -1101,7 +1105,8 @@
 +                              base::Unretained(this))),
 +      model_(model) {
 +  SetHorizontalAlignment(gfx::ALIGN_RIGHT);
-+  // The rule sits on the strip's translucent background.
++  // Transparent label so we cannot fake a gap by covering a full-width stroke.
++  label()->SetBackgroundColor(SK_ColorTRANSPARENT);
 +  label()->SetSkipSubpixelRenderingOpacityCheck(true);
 +  SetAccessibleName(u"Clear temporary tabs");
 +  SetTooltipText(u"Clear temporary tabs (\u2318\u21e7K)");
@@ -1132,6 +1137,19 @@
 +  return gfx::Size(width, height);
 +}
 +
++int TemporaryTabClearDivider::LineEndX() const {
++  const int full_end = std::max(kLineInset, width() - kLineInset);
++  if (GetText().empty() || !label()) {
++    return full_end;
++  }
++  // Measure the glyphs, not the full-width label view. Text is right-aligned.
++  const int text_width =
++      std::max(1, gfx::GetStringWidth(GetText(), label()->font_list()));
++  const gfx::Insets insets = GetInsets();
++  const int text_left = width() - insets.right() - text_width;
++  return std::max(kLineInset, text_left - kLabelGap);
++}
++
 +void TemporaryTabClearDivider::OnPaintBackground(gfx::Canvas* canvas) {
 +  const ui::ColorProvider* const colors = GetColorProvider();
 +  if (!colors) {
@@ -1139,16 +1157,15 @@
 +  }
 +  const SkColor color = colors->GetColor(kColorTabDividerFrameActive);
 +  const int y = height() / 2;
-+  int line_end = std::max(kLineInset, width() - kLineInset);
-+  // Stop the rule before the Clear/Undo word. Full width when the label is
-+  // empty (idle, not hovered).
-+  if (label() && !GetText().empty()) {
-+    const int label_left = label()->bounds().x();
-+    line_end = std::max(kLineInset, label_left - kLabelGap);
++  const int line_end = LineEndX();
++  if (line_end <= kLineInset) {
++    return;
 +  }
-+  if (line_end > kLineInset) {
-+    canvas->DrawLine(gfx::Point(kLineInset, y), gfx::Point(line_end, y), color);
-+  }
++  // Clip so antialiased stroke pixels cannot spill under the glyphs.
++  canvas->Save();
++  canvas->ClipRect(gfx::Rect(kLineInset, 0, line_end - kLineInset, height()));
++  canvas->DrawLine(gfx::Point(kLineInset, y), gfx::Point(line_end, y), color);
++  canvas->Restore();
 +}
 +
 +void TemporaryTabClearDivider::OnMouseEntered(const ui::MouseEvent& event) {
@@ -1171,7 +1188,6 @@
 +    text = u"Undo";
 +    enabled = true;
 +  } else if (status.prompt == helium::ClearPrompt::kConfirm) {
-+    // Quiet confirm: same word, no count. Second press still clears.
 +    text = u"Clear";
 +    enabled = true;
 +  } else if (hovered_ && !collapsed_ && status.clearable_count > 0) {
@@ -1196,7 +1212,7 @@
 +END_METADATA
 --- /dev/null
 +++ b/chrome/browser/ui/views/tabs/common/temporary_tab_clear_divider.h
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,47 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1234,6 +1250,8 @@
 + private:
 +  void Update();
 +  void Pressed();
++  // X where the rule stops. Leaves ~8px before right-aligned glyph start.
++  int LineEndX() const;
 +
 +  raw_ptr<TabStripModel> model_;
 +  bool collapsed_ = false;
