@@ -1,2 +1,43 @@
 # Vertical-tabs-only: force HeliumLayoutType::kVertical.
-
+--- a/chrome/browser/ui/helium/helium_layout_state_controller.cc
++++ b/chrome/browser/ui/helium/helium_layout_state_controller.cc
+@@ -21,6 +21,12 @@
+                                 *this) {
+   pref_change_registrar_.Init(pref_service_);
+ 
++  // Migrate Classic/Compact/Dynamic profiles to Vertical.
++  const int vertical = std::to_underlying(HeliumLayoutType::kVertical);
++  if (pref_service_->GetInteger(prefs::kHeliumLayout) != vertical) {
++    pref_service_->SetInteger(prefs::kHeliumLayout, vertical);
++  }
++
+   pref_change_registrar_.AddMultiple(
+       {prefs::kHeliumLayout, prefs::kHeliumZenMode},
+       base::BindRepeating(&HeliumLayoutStateController::NotifyStateChanged,
+@@ -56,18 +62,17 @@
+ }
+ 
+ void HeliumLayoutStateController::SetBrowserLayout(HeliumLayoutType layout) {
+-  pref_service_->SetInteger(prefs::kHeliumLayout, std::to_underlying(layout));
++  // Ignore Classic/Compact/Dynamic; Vertical is the only supported layout.
++  (void)layout;
++  const int vertical = std::to_underlying(HeliumLayoutType::kVertical);
++  if (pref_service_->GetInteger(prefs::kHeliumLayout) == vertical) {
++    return;
++  }
++  pref_service_->SetInteger(prefs::kHeliumLayout, vertical);
+ }
+ 
+ HeliumLayoutType HeliumLayoutStateController::GetBrowserLayout() const {
+-  int layout_value = pref_service_->GetInteger(prefs::kHeliumLayout);
+-
+-  if (layout_value < std::to_underlying(HeliumLayoutType::kClassic) ||
+-      layout_value > std::to_underlying(HeliumLayoutType::kMaxValue)) {
+-    return HeliumLayoutType::kClassic;
+-  }
+-
+-  return static_cast<HeliumLayoutType>(layout_value);
++  return HeliumLayoutType::kVertical;
+ }
+ 
+ base::CallbackListSubscription
