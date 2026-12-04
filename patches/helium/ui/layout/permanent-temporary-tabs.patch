@@ -1067,7 +1067,7 @@
    RecordMousePressedInTab();
 --- /dev/null
 +++ b/chrome/browser/ui/views/tabs/common/temporary_tab_clear_divider.cc
-@@ -0,0 +1,116 @@
+@@ -0,0 +1,126 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1076,7 +1076,6 @@
 +
 +#include <algorithm>
 +
-+#include "base/strings/string_number_conversions.h"
 +#include "chrome/browser/ui/color/chrome_color_id.h"
 +#include "chrome/browser/ui/tabs/tab_permanence.h"
 +#include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -1085,12 +1084,14 @@
 +#include "ui/gfx/canvas.h"
 +#include "ui/gfx/geometry/point.h"
 +#include "ui/views/controls/button/label_button.h"
++#include "ui/views/controls/label.h"
 +
 +namespace {
 +
 +constexpr int kIdleHeight = 10;
 +constexpr int kActiveHeight = 22;
 +constexpr int kLineInset = 8;
++constexpr int kLabelGap = 8;
 +
 +}  // namespace
 +
@@ -1099,7 +1100,7 @@
 +          base::BindRepeating(&TemporaryTabClearDivider::Pressed,
 +                              base::Unretained(this))),
 +      model_(model) {
-+  SetHorizontalAlignment(gfx::ALIGN_CENTER);
++  SetHorizontalAlignment(gfx::ALIGN_RIGHT);
 +  // The rule sits on the strip's translucent background.
 +  label()->SetSkipSubpixelRenderingOpacityCheck(true);
 +  SetAccessibleName(u"Clear temporary tabs");
@@ -1138,9 +1139,16 @@
 +  }
 +  const SkColor color = colors->GetColor(kColorTabDividerFrameActive);
 +  const int y = height() / 2;
-+  canvas->DrawLine(gfx::Point(kLineInset, y),
-+                   gfx::Point(std::max(kLineInset, width() - kLineInset), y),
-+                   color);
++  int line_end = std::max(kLineInset, width() - kLineInset);
++  // Stop the rule before the Clear/Undo word. Full width when the label is
++  // empty (idle, not hovered).
++  if (label() && !GetText().empty()) {
++    const int label_left = label()->bounds().x();
++    line_end = std::max(kLineInset, label_left - kLabelGap);
++  }
++  if (line_end > kLineInset) {
++    canvas->DrawLine(gfx::Point(kLineInset, y), gfx::Point(line_end, y), color);
++  }
 +}
 +
 +void TemporaryTabClearDivider::OnMouseEntered(const ui::MouseEvent& event) {
@@ -1163,7 +1171,8 @@
 +    text = u"Undo";
 +    enabled = true;
 +  } else if (status.prompt == helium::ClearPrompt::kConfirm) {
-+    text = u"Clear " + base::NumberToString16(status.clearable_count) + u"?";
++    // Quiet confirm: same word, no count. Second press still clears.
++    text = u"Clear";
 +    enabled = true;
 +  } else if (hovered_ && !collapsed_ && status.clearable_count > 0) {
 +    text = u"Clear";
@@ -1171,6 +1180,7 @@
 +  SetText(text);
 +  SetEnabled(enabled);
 +  PreferredSizeChanged();
++  SchedulePaint();
 +}
 +
 +void TemporaryTabClearDivider::Pressed() {
