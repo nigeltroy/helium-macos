@@ -1,4 +1,4 @@
-# Vertical-tabs-only: force HeliumLayoutType::kVertical.
+# Vertical-tabs-only: force HeliumLayoutType::kVertical and strip layout picker.
 --- a/chrome/browser/ui/helium/helium_layout_state_controller.cc
 +++ b/chrome/browser/ui/helium/helium_layout_state_controller.cc
 @@ -21,6 +21,12 @@
@@ -41,3 +41,58 @@
  }
  
  base::CallbackListSubscription
+--- a/chrome/browser/resources/settings/appearance_page/appearance_layout_page.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_layout_page.ts
+@@ -66,28 +66,13 @@ export class SettingsAppearanceLayoutPag
+   protected accessor zenModeSidebarPinnedPref_: PrefObject<boolean>|undefined =
+       undefined;
+ 
++  // Vertical-tabs-only: Classic/Dynamic/Compact removed from the picker.
+   protected accessor browserLayoutOptions_: BrowserLayoutOption[] = [
+-    {
+-      value: BrowserLayout.CLASSIC,
+-      name: loadTimeData.getString('browserLayoutClassic'),
+-      preview: 'classic',
+-    },
+-    {
+-      value: BrowserLayout.DYNAMIC,
+-      name: loadTimeData.getString('browserLayoutDynamic'),
+-      preview: 'dynamic',
+-    },
+-    {
+-      value: BrowserLayout.COMPACT,
+-      name: loadTimeData.getString('browserLayoutCompact'),
+-      preview: 'compact',
+-    },
+     {
+       value: BrowserLayout.VERTICAL,
+       name: loadTimeData.getString('browserLayoutVertical'),
+       preview: 'vertical',
+     },
+   ];
+ 
+@@ -110,14 +95,17 @@ export class SettingsAppearanceLayoutPag
+   }
+ 
+   protected showVerticalSettings_(): boolean {
+-    return this.browserLayoutPref_?.value === BrowserLayout.VERTICAL;
++    return true;
+   }
+ 
+   protected showVerticalTabsExpandOnHoverSetting_(): boolean {
+-    return this.showVerticalSettings_();
++    return true;
+   }
+ 
+   // The unpinned zen mode sidebar is always expanded while it floats.
+   protected isExpandOnHoverForcedByZenMode_(): boolean {
+     return !!this.zenModePref_?.value &&
+         !this.zenModeSidebarPinnedPref_?.value;
+   }
+ 
+   protected showCenteredLocationBarSetting_(): boolean {
+-    return this.browserLayoutPref_?.value !== BrowserLayout.COMPACT;
++    // Compact layout is removed; centered location bar is always available.
++    return true;
+   }
+ }
